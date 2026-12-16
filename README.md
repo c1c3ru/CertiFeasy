@@ -146,7 +146,7 @@ base64 < certifeasy-release.jks | tr -d '\n'
 
 Cadastre o Base64 resultante como secret pelo próprio GitHub. **Nunca faça commit da chave, das senhas ou do Base64. Faça backup seguro da chave e das senhas**: sem a mesma assinatura não é possível atualizar uma instalação existente do aplicativo. Se não houver nenhum desses secrets, o workflow ainda produz um APK **somente de teste**, assinado com uma chave debug efêmera do runner, que **não deve ser distribuído como atualização**.
 
-**Atenção antes da distribuição pública:** o `applicationId` Android ainda é `com.example.certifeasy` (identificador de exemplo). Defina um identificador definitivo antes de distribuir APKs externamente; mudar o `applicationId` cria outro aplicativo no Android. O login Google existente é específico da Web e o envio por `/api/email` usa URL relativa: a geração do APK por si só **não adapta automaticamente essas funções ao Android**.
+**Atenção antes da distribuição pública:** o `applicationId` Android ainda é `com.example.certifeasy` (identificador de exemplo). Defina um identificador definitivo antes de distribuir APKs externamente; mudar o `applicationId` cria outro aplicativo no Android. O login Google existente é específico da Web; fora da Web (Android/iOS/desktop) o app usa o código de acesso configurado pelo responsável, e o envio por `/api/email` já aponta para `https://certifeasy.vercel.app` nessas plataformas (a URL relativa só é usada na Web).
 
 ---
 

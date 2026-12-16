@@ -37,6 +37,13 @@ class EmailService {
   /// Tempo máximo de espera por resposta do servidor em cada envio.
   static const timeout = Duration(seconds: 60);
 
+  /// Fora da Web (Android/iOS/desktop) não existe origem de página para
+  /// resolver uma URL relativa: '/api/email' falha sem host. Na Web, mantém
+  /// relativa para funcionar em qualquer domínio onde o app for hospedado.
+  static const _productionApiBase = 'https://certifeasy.vercel.app';
+  static Uri _apiUri(String path) =>
+      kIsWeb ? Uri.parse(path) : Uri.parse('$_productionApiBase$path');
+
   static Future<EmailSendResult> sendEmailWithAttachment({
     required String accessCode,
     required String replyTo,
@@ -65,7 +72,7 @@ class EmailService {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $accessCode',
       };
-      final uri = Uri.parse('/api/email');
+      final uri = _apiUri('/api/email');
       response = await (client != null
               ? client.post(uri, headers: headers, body: body)
               : http.post(uri, headers: headers, body: body))
