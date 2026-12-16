@@ -47,3 +47,9 @@ app.*.map.json
 
 # Node (função da Vercel)
 node_modules/
+
+# Arquivos locais de assinatura e autenticação
+/certifeasy-????????????.json
+android/key.properties
+*.jks
+gha-creds-*.json
