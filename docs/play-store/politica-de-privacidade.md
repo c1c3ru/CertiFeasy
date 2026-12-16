@@ -25,19 +25,20 @@ Os dados são usados **somente** para:
 
 ## Onde os dados ficam
 
-- Os dados dos participantes são processados **no seu aparelho**. [PENDENTE — confirmar: não há envio desses dados para nenhum servidor próprio do desenvolvedor?]
+- Os certificados são gerados **no seu aparelho**; os dados da planilha não saem dele para isso.
+- Quando você escolhe **enviar por e-mail**, o destinatário, o assunto, o texto e o PDF anexado passam por uma função de servidor própria do desenvolvedor (hospedada na Vercel, em `/api/email`) antes de seguir para o provedor de e-mail. [PENDENTE — confirmar com o usuário a política de retenção de logs dessa função na Vercel: por quanto tempo o conteúdo das requisições fica acessível nos logs da plataforma.]
 - As configurações de e-mail são usadas **somente durante a sessão e não são salvas** no aparelho; ao abrir o aplicativo, preferências antigas de e-mail são apagadas.
-- [PENDENTE — confirmar: o envio de e-mail é feito via Gmail API (login com Google) ou via SMTP? Descrever aqui o provedor e o que ele recebe.]
+- O envio de e-mail é feito via **SMTP** (biblioteca `nodemailer`, conta e senha de aplicativo do Gmail configuradas como variáveis de ambiente no servidor), não via Gmail API. O servidor recebe apenas o necessário para montar e enviar essa mensagem (destinatário, assunto, texto e anexo).
 - Não vendemos, alugamos nem compartilhamos os dados dos participantes com terceiros para fins de publicidade.
-- [PENDENTE — confirmar: há coleta de dados de falhas/uso (ex.: Firebase Crashlytics/Analytics)? Não há evidência disso no pubspec lido; se não houver, declarar aqui que não há.]
+- Não há coleta de dados de falhas/uso: o aplicativo não usa Firebase, Crashlytics nem Analytics.
 
 ## Login com Google
 
-Se você optar por conectar uma conta Google para enviar os e-mails, o aplicativo usa o login com Google somente para autenticar esse envio. [PENDENTE — confirmar escopos exatos do google_sign_in no código.]
+Na versão Web, se você optar por conectar uma conta Google para enviar os e-mails, o aplicativo usa o login apenas para obter sua identidade (token de identificação) e confirmar que o envio parte de uma conta autorizada; nenhum escopo adicional (como acesso ao Gmail ou aos contatos) é solicitado. Fora da Web (versão Android), esse login com Google ainda não está disponível; o envio usa o código de acesso configurado pelo responsável.
 
 ## Retenção e exclusão
 
-Os certificados gerados ficam no seu aparelho até você apagá-los. Para apagar os dados, basta remover os arquivos gerados e desinstalar o aplicativo. Não mantemos cópia dos seus dados em servidor próprio. [PENDENTE — confirmar.]
+Os certificados gerados ficam no seu aparelho até você apagá-los. Para apagar os dados, basta remover os arquivos gerados e desinstalar o aplicativo. O desenvolvedor não guarda cópia permanente dos dados dos participantes; o conteúdo de um envio de e-mail passa pelo servidor descrito acima só durante o processamento daquela requisição. [PENDENTE — confirmar política de retenção de logs na Vercel, como acima.]
 
 ## Crianças
 
