@@ -1,8 +1,20 @@
+<!-- PREPARADO PARA REVISÃO — NÃO ENVIADO AO GITHUB. Não foi validado por build. -->
+<!-- Origem: android/app/src/main/AndroidManifest.xml do repo c1c3ru/CertiFeasy. -->
+<!-- Mudanças propostas: -->
+<!--  1. android:label="CertiFeasy" (era "certifeasy"). -->
+<!--  2. INTERNET declarada explicitamente (o Flutter já a adiciona ao build; -->
+<!--     declarar deixa a permissão efetiva visível na revisão e no Data Safety). -->
+<!--  3. allowBackup="true" e supportsRtl="true" (padrões conservadores do template). -->
+<!--  4. NÃO foram adicionadas permissões de armazenamento — file_picker usa SAF -->
+<!--     e não deve precisar delas; confirmar no AAB final antes de subir. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="certifeasy"
+        android:label="CertiFeasy"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon">
+        android:icon="@mipmap/launcher_icon"
+        android:allowBackup="true"
+        android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
