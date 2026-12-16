@@ -124,7 +124,7 @@ Sem `EMAIL_API_TOKEN`, o endpoint responde 503 e nenhum e-mail é enviado. Cada 
 
 O [workflow Android](.github/workflows/android-apk.yml) executa análise e testes e gera APK e AAB com a mesma versão. Confere as assinaturas e publica os dois arquivos e `SHA256SUMS.txt` nos artefatos do GitHub Actions por 30 dias.
 
-Cada push na `master` ou execução manual nessa branch com assinatura de distribuição cria uma [Release do GitHub](https://github.com/c1c3ru/CertiFeasy/releases) com os três arquivos. Builds de teste ficam apenas no Actions. O envio para a Play é separado.
+Cada push na `master` ou execução manual nessa branch com assinatura de distribuição cria uma [Release do GitHub](https://github.com/c1c3ru/CertiFeasy/releases) com os três arquivos. A distribuição exige o certificado de upload do CertiFeasy. Atualize a impressão SHA-256 do workflow ao trocar a chave. O envio para a Play é separado.
 
 O workflow soma o número da execução ao patch da versão em `pubspec.yaml` e a 100000 para o código Android. Com base `1.0.0`, a execução 10 gera `1.0.10+100010` e a tag `v1.0.10`. Para mudar a linha de versões, ajuste o major ou minor no pubspec. Uma reexecução preserva a release já publicada.
 
@@ -146,7 +146,7 @@ keytool -genkeypair -v -keystore certifeasy-release.jks -alias certifeasy -keyal
 base64 < certifeasy-release.jks | tr -d '\n'
 ```
 
-Cadastre o Base64 resultante como secret pelo próprio GitHub. **Nunca faça commit da chave, das senhas ou do Base64. Faça backup seguro da chave e das senhas**: sem a mesma assinatura não é possível atualizar uma instalação existente do aplicativo. Se não houver nenhum desses secrets, o workflow ainda produz um APK **somente de teste**, assinado com uma chave debug efêmera do runner, que **não deve ser distribuído como atualização**.
+Cadastre o Base64 resultante como secret pelo próprio GitHub. **Nunca faça commit da chave, das senhas ou do Base64. Faça backup seguro da chave e das senhas**: sem a mesma assinatura não é possível atualizar uma instalação existente do aplicativo. A ausência de qualquer secret interrompe o workflow.
 
 **Atenção antes da distribuição pública:** o `applicationId` Android ainda é `com.example.certifeasy` (identificador de exemplo). Defina um identificador definitivo antes de distribuir APKs externamente; mudar o `applicationId` cria outro aplicativo no Android. O login Google existente é específico da Web; fora da Web (Android/iOS/desktop) o app usa o código de acesso configurado pelo responsável, e o envio por `/api/email` já aponta para `https://certifeasy.vercel.app` nessas plataformas (a URL relativa só é usada na Web).
 

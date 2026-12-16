@@ -71,7 +71,7 @@ jobs:
         run: flutter test
 
       # Para APKs atualizáveis, configurar os quatro Secrets abaixo.
-      # Sem eles, gera APK de TESTE com chave debug temporária do runner.
+      # Interrompe a distribuição se faltar qualquer dado de assinatura.
       - name: Preparar assinatura do APK
         id: signing
         shell: bash
@@ -83,26 +83,11 @@ jobs:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/certifeasy-release.jks
         run: |
           set -euo pipefail
-          if [[ -n "$KEYSTORE_BASE64" ]]; then
-            if [[ -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-              echo "::error::Assinatura incompleta: configure os quatro Secrets ANDROID_*."
-              exit 1
-            fi
-            umask 077
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
-            test -s "$ANDROID_KEYSTORE_FILE" || {
-              echo "::error::ANDROID_KEYSTORE_BASE64 inválido."
-              exit 1
-            }
-            echo "mode=signed" >> "$GITHUB_OUTPUT"
-          else
-            if [[ -n "$STORE_PASSWORD" || -n "$KEY_ALIAS" || -n "$KEY_PASSWORD" ]]; then
-              echo "::error::Assinatura incompleta: falta ANDROID_KEYSTORE_BASE64."
-              exit 1
-            fi
-            echo "::warning::APK de teste: assinatura debug efêmera. Não distribua como atualização."
-            echo "mode=test-only" >> "$GITHUB_OUTPUT"
-          fi
+          : "${KEYSTORE_BASE64:?}" "${STORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          test -s "$ANDROID_KEYSTORE_FILE"
+          echo "mode=signed" >> "$GITHUB_OUTPUT"
 
       - name: Compilar APK e AAB de release
         env:
@@ -131,10 +116,10 @@ jobs:
           jarsigner -verify "$bundle"
           keytool -printcert -jarfile "$bundle" -rfc > bundle.pem
           fingerprint=$(openssl x509 -in bundle.pem -fingerprint -sha256 -noout | cut -d= -f2 | tr -d ':' | tr A-F a-f)
-          grep -Fxi "Signer #1 certificate SHA-256 digest: $fingerprint" apk-cert.txt
-          if [[ "${{ steps.signing.outputs.mode }}" == signed ]]; then
-            if grep -qi 'CN=Android Debug' apk-cert.txt; then exit 1; fi
-          fi
+          apk_fingerprint=$(awk '/certificate SHA-256 digest:/ {print $NF}' apk-cert.txt | sort -u)
+          test "$apk_fingerprint" = "$fingerprint"
+          # Certificado público de upload do CertiFeasy. Atualizar em caso de rotação.
+          test "$fingerprint" = 3c1701837c79ee25bb7baf2f156db9cc1944d908b613cae269e7fb3ead064283
           mkdir -p dist
           filename="CertiFeasy-v${{ steps.version.outputs.name }}+${{ steps.version.outputs.code }}-${{ steps.signing.outputs.mode }}-${{ steps.version.outputs.sha }}.apk"
           cp "$source_apk" "dist/$filename"
@@ -161,10 +146,6 @@ jobs:
             echo "- **Commit:** \`${{ steps.version.outputs.sha }}\`"
             echo "- **Tipo de assinatura:** ${{ steps.signing.outputs.mode }}"
             echo "- **Download:** Actions > Android APK e AAB > esta execução > Artifacts"
-            if [[ "${{ steps.signing.outputs.mode }}" == "test-only" ]]; then
-              echo ""
-              echo "> **Somente teste.** A assinatura debug muda entre execuções e não garante atualização sobre APKs anteriores. Configure os GitHub Secrets de assinatura."
-            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apagar keystore temporário
