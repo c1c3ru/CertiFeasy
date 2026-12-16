@@ -6,8 +6,6 @@ plugins {
 }
 
 // Assinatura estável é lida apenas do ambiente do CI / máquina local.
-// Sem uma chave configurada, o APK é assinado com a chave de depuração
-// apenas para testes. Essa chave não é adequada para distribuir atualizações.
 val releaseKeystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
 val releaseStorePassword = System.getenv("ANDROID_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
@@ -54,13 +52,8 @@ android {
 
     buildTypes {
         release {
-            // No CI, a chave permanente vem dos GitHub Secrets.
-            // Sem segredos, gera apenas APK de teste (debug-signed).
-            signingConfig = if (releaseSigningReady) {
-                signingConfigs.getByName("ciRelease")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            isDebuggable = false
+            signingConfig = signingConfigs.findByName("ciRelease")
         }
     }
 }
