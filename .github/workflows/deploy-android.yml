@@ -1,0 +1,128 @@
+name: Google Play - Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: A validação consulta o app sem alterações. O envio libera a versão para testadores internos.
+        type: choice
+        required: true
+        default: validar
+        options: [validar, interno]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master' && inputs.operation == 'interno'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+      - run: flutter pub get
+      - name: Gerar AAB assinado
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE:?}" "${STORE_PASSWORD:?}" "${KEY_PASSWORD:?}" "${KEY_ALIAS:?}"
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > android/upload-keystore.jks
+          export ANDROID_KEYSTORE_FILE="$PWD/android/upload-keystore.jks"
+          export ANDROID_STORE_PASSWORD="$STORE_PASSWORD"
+          export ANDROID_KEY_PASSWORD="$KEY_PASSWORD"
+          export ANDROID_KEY_ALIAS="$KEY_ALIAS"
+          export CHECK_PASSWORD="$STORE_PASSWORD" CHECK_ALIAS="$KEY_ALIAS"
+          unset KEYSTORE STORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          flutter build appbundle --release --no-pub
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$bundle"
+          keytool -printcert -jarfile "$bundle" -rfc > "$RUNNER_TEMP/signed.pem"
+          keytool -exportcert -rfc -keystore android/upload-keystore.jks -storepass:env CHECK_PASSWORD \
+            -alias "$CHECK_ALIAS" > "$RUNNER_TEMP/expected.pem"
+          openssl x509 -in "$RUNNER_TEMP/signed.pem" -outform DER -out "$RUNNER_TEMP/signed.der"
+          openssl x509 -in "$RUNNER_TEMP/expected.pem" -outform DER -out "$RUNNER_TEMP/expected.der"
+          cmp "$RUNNER_TEMP/signed.der" "$RUNNER_TEMP/expected.der"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: ./build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
+
+  play:
+    needs: build
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/master' &&
+      ((inputs.operation == 'validar' && needs.build.result == 'skipped') ||
+       (inputs.operation == 'interno' && needs.build.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.operation == 'interno'
+        with:
+          name: app-release-aab
+      - name: Autenticar por OIDC
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/606807905397/locations/global/workloadIdentityPools/github-actions/providers/github-oidc
+          service_account: play-publisher@certifeasy.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Confirmar emissão do token temporário
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: test -n "$PLAY_TOKEN"
+      - name: Consultar app no Google Play
+        if: inputs.operation == 'validar'
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          status=$(curl -sS --max-time 30 --retry 2 -o "$RUNNER_TEMP/play-check.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $PLAY_TOKEN" \
+            'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/io.github.c1c3ru.certifeasy/deviceTierConfigs?pageSize=1')
+          echo "Google Play GET io.github.c1c3ru.certifeasy - HTTP $status"
+          if [[ "$status" == 204 ]]; then
+            echo "Consulta aceita sem conteúdo."
+            exit 0
+          fi
+          if [[ "$status" != 200 ]]; then
+            jq -r '.error.message // "Falha ao consultar o app"' "$RUNNER_TEMP/play-check.json"
+            exit 1
+          fi
+          jq -e 'type == "object" and (has("error") | not)' "$RUNNER_TEMP/play-check.json" >/dev/null
+      - name: Enviar para teste interno
+        if: inputs.operation == 'interno'
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: bash .github/scripts/play-internal.sh
