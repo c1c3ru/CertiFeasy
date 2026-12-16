@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK e AAB
 
 on:
   push:
@@ -15,9 +15,12 @@ concurrency:
 
 jobs:
   apk:
-    name: Verificar e gerar APK Android
+    name: Verificar e gerar APK e AAB Android
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+      mode: ${{ steps.signing.outputs.mode }}
     steps:
       - name: Baixar código
         uses: actions/checkout@v5
@@ -56,7 +59,7 @@ jobs:
             echo "::error::versionCode acima do limite permitido pelo Android."
             exit 1
           fi
-          version_name="${base_version}-ci.${GITHUB_RUN_NUMBER}"
+          version_name="${base_version%.*}.$((10#${base_version##*.} + GITHUB_RUN_NUMBER))"
           echo "name=${version_name}" >> "$GITHUB_OUTPUT"
           echo "code=${build_number}" >> "$GITHUB_OUTPUT"
           echo "sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
@@ -101,29 +104,44 @@ jobs:
             echo "mode=test-only" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Compilar APK release
+      - name: Compilar APK e AAB de release
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/certifeasy-release.jks
         run: |
-          flutter build apk --release \
-            --build-name="${{ steps.version.outputs.name }}" \
-            --build-number="${{ steps.version.outputs.code }}"
+          set -euo pipefail
+          for target in apk appbundle; do
+            flutter build "$target" --release --no-pub \
+              --build-name="${{ steps.version.outputs.name }}" \
+              --build-number="${{ steps.version.outputs.code }}"
+          done
 
-      - name: Empacotar APK e hash SHA-256
+      - name: Conferir assinaturas e empacotar APK e AAB
         shell: bash
         run: |
           set -euo pipefail
           source_apk="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$source_apk" || { echo "::error::APK não foi gerado."; exit 1; }
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          test -s "$bundle"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "$source_apk" > apk-cert.txt
+          jarsigner -verify "$bundle"
+          keytool -printcert -jarfile "$bundle" -rfc > bundle.pem
+          fingerprint=$(openssl x509 -in bundle.pem -fingerprint -sha256 -noout | cut -d= -f2 | tr -d ':' | tr A-F a-f)
+          grep -Fxi "Signer #1 certificate SHA-256 digest: $fingerprint" apk-cert.txt
+          if [[ "${{ steps.signing.outputs.mode }}" == signed ]]; then
+            if grep -qi 'CN=Android Debug' apk-cert.txt; then exit 1; fi
+          fi
           mkdir -p dist
           filename="CertiFeasy-v${{ steps.version.outputs.name }}+${{ steps.version.outputs.code }}-${{ steps.signing.outputs.mode }}-${{ steps.version.outputs.sha }}.apk"
           cp "$source_apk" "dist/$filename"
-          (cd dist && sha256sum "$filename" > SHA256SUMS.txt)
+          cp "$bundle" "dist/${filename%.apk}.aab"
+          (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
 
-      - name: Publicar APK como artefato
+      - name: Publicar APK e AAB como artefato
         uses: actions/upload-artifact@v4
         with:
           name: CertiFeasy-Android-${{ steps.version.outputs.name }}-${{ steps.signing.outputs.mode }}
@@ -137,12 +155,12 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## APK Android pronto"
+            echo "## APK e AAB Android prontos"
             echo "- **Versão visível:** ${{ steps.version.outputs.name }}"
             echo "- **versionCode Android:** ${{ steps.version.outputs.code }}"
             echo "- **Commit:** \`${{ steps.version.outputs.sha }}\`"
             echo "- **Tipo de assinatura:** ${{ steps.signing.outputs.mode }}"
-            echo "- **Download:** Actions > Android APK > esta execução > Artifacts"
+            echo "- **Download:** Actions > Android APK e AAB > esta execução > Artifacts"
             if [[ "${{ steps.signing.outputs.mode }}" == "test-only" ]]; then
               echo ""
               echo "> **Somente teste.** A assinatura debug muda entre execuções e não garante atualização sobre APKs anteriores. Configure os GitHub Secrets de assinatura."
@@ -155,3 +173,30 @@ jobs:
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/certifeasy-release.jks
         run: rm -f "$ANDROID_KEYSTORE_FILE"
+
+  release:
+    needs: apk
+    if: github.ref == 'refs/heads/master' && needs.apk.outputs.mode == 'signed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CertiFeasy-Android-${{ needs.apk.outputs.version }}-signed
+          path: dist
+      - name: Publicar release Android no GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.apk.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG já existe. Os arquivos foram preservados."
+            exit 0
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "CertiFeasy $TAG" \
+            --generate-notes *.apk *.aab SHA256SUMS.txt

@@ -120,11 +120,13 @@ Sem `EMAIL_API_TOKEN`, o endpoint responde 503 e nenhum e-mail é enviado. Cada 
 
 ---
 
-## 📱 CI/CD: APK Android versionado
+## APK e AAB versionados
 
-O workflow [**Android APK**](.github/workflows/android-apk.yml) gera um APK universal para cada atualização enviada à branch `master` e também pode ser iniciado manualmente em **GitHub → Actions → Android APK → Run workflow**. Ele instala Flutter 3.47.6 / Java 17, executa `flutter analyze` e `flutter test`, compila `flutter build apk --release`, calcula SHA-256 e publica o APK em **Artifacts** (retenção: 30 dias). O APK não é publicado automaticamente na Play Store.
+O [workflow Android](.github/workflows/android-apk.yml) executa análise e testes e gera APK e AAB com a mesma versão. Confere as assinaturas e publica os dois arquivos e `SHA256SUMS.txt` nos artefatos do GitHub Actions por 30 dias.
 
-**Versionamento automático:** a versão base é retirada do `pubspec.yaml` (por exemplo, `version: 1.0.0+1`). Em cada execução, o workflow gera um `versionName` exclusivo, como `1.0.0-ci.12`, e um `versionCode` crescente, como `100012` (`100000 + github.run_number`). O nome do arquivo inclui versão, código, tipo de assinatura e SHA curto do commit. Para mudar a linha de versão (`1.1.0`, `2.0.0` etc.), atualize o `pubspec.yaml`; o CI continua atribuindo um novo número a cada build.
+Cada push na `master` ou execução manual nessa branch com assinatura de distribuição cria uma [Release do GitHub](https://github.com/c1c3ru/CertiFeasy/releases) com os três arquivos. Builds de teste ficam apenas no Actions. O envio para a Play é separado.
+
+O workflow soma o número da execução ao patch da versão em `pubspec.yaml` e a 100000 para o código Android. Com base `1.0.0`, a execução 10 gera `1.0.10+100010` e a tag `v1.0.10`. Para mudar a linha de versões, ajuste o major ou minor no pubspec. Uma reexecução preserva a release já publicada.
 
 ### Assinatura do APK e atualizações
 
