@@ -25,7 +25,7 @@ Seus dados ficam no seu aparelho: as configurações de e-mail são usadas somen
 Primeira versão pública do CertiFeasy para Android: geração de certificados em lote a partir de CSV/Excel, frente e verso, exportação em PDF e ZIP de PNGs e envio por e-mail.
 
 ## Categoria sugerida
-Produtividade (confirmar no Play Console; alternativa: Educação).
+Educação (decisão do responsável, 2026-12-16).
 
 ## Classificação de conteúdo
 Preencher o questionário do Play Console. Expectativa: classificação livre / para todos, sem violência, sem conteúdo sexual, sem apostas, sem compras no app (confirmar que não há IAP — não há evidência de `in_app_purchase` no pubspec lido).
