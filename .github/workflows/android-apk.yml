@@ -116,7 +116,8 @@ jobs:
           jarsigner -verify "$bundle"
           keytool -printcert -jarfile "$bundle" -rfc > bundle.pem
           fingerprint=$(openssl x509 -in bundle.pem -fingerprint -sha256 -noout | cut -d= -f2 | tr -d ':' | tr A-F a-f)
-          grep -Fxi "Signer #1 certificate SHA-256 digest: $fingerprint" apk-cert.txt
+          apk_fingerprint=$(awk '/certificate SHA-256 digest:/ {print $NF}' apk-cert.txt | sort -u)
+          test "$apk_fingerprint" = "$fingerprint"
           # Certificado público de upload do CertiFeasy. Atualizar em caso de rotação.
           test "$fingerprint" = 3c1701837c79ee25bb7baf2f156db9cc1944d908b613cae269e7fb3ead064283
           mkdir -p dist
