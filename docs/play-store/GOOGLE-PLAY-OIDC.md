@@ -32,13 +32,13 @@ O job de build deve ser ignorado e o job `play` deve confirmar a emissão do tok
 1. Em [Play Console](https://play.google.com/console/) → Usuários e permissões, convide `play-publisher@certifeasy.iam.gserviceaccount.com`. Limite o acesso a `io.github.c1c3ru.certifeasy` e conceda a permissão de lançar em faixas de teste. Mantenha a produção desabilitada.
 2. Confirme o cadastro do aplicativo e a configuração inicial da assinatura no Console. Confira se a chave de upload corresponde à registrada para o app.
 3. Em Settings → Secrets and variables → Actions, confira `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD` e `ANDROID_KEY_ALIAS`. Eles assinam o AAB. A autenticação com Google Cloud dispensa chaves JSON. Mantenha chaves e senhas fora do Git.
-4. Confira o número de versão em [pubspec.yaml](../.././pubspec.yaml). O número após `+` precisa estar disponível na Play. Revise as notas em `distribution/whatsnew/whatsnew-pt-BR` se o arquivo existir.
+4. Confira a [release do commit atual](RELEASE.md) e as notas em `distribution/whatsnew`. A opção `ficha` consulta a loja sem publicar.
 
-Para um app sem pacote vinculado, faça a primeira carga do AAB pelo Play Console. Se o envio pela API falhar, o artefato assinado fica disponível no job de build por sete dias. [Limitações da API](https://developers.google.com/android-publisher/edits).
+Para um app sem pacote vinculado, faça a primeira carga do AAB pelo Play Console. Se o envio pela API falhar, o artefato assinado fica disponível na release do GitHub. [Limitações da API](https://developers.google.com/android-publisher/edits).
 
 ## Envio intencional
 
-Somente com autorização de lançamento, selecione `interno` na execução manual da main. O build gera o AAB assinado. O [script](../../.github/scripts/play-internal.sh) envia o pacote e confirma uma edição na faixa `internal` com status `completed`. Isso pode disponibilizar a versão aos testadores. Confira o resultado no Console antes de repetir um envio interrompido.
+Somente com autorização de lançamento, selecione `interno` na execução manual da main. A execução verifica o AAB da release. O [script](../../.github/scripts/play-internal.sh) envia o pacote e confirma uma edição na faixa `internal` com status `completed`. Isso pode disponibilizar a versão aos testadores. Confira o resultado no Console antes de repetir um envio interrompido.
 
 ## Diagnóstico e suspensão
 

@@ -8,11 +8,16 @@ import 'package:certifeasy/modules/generator/pages/generator_page.dart';
 import 'package:certifeasy/modules/generator/blocs/generator_bloc.dart';
 import 'package:certifeasy/modules/generator/blocs/generator_event.dart';
 import 'package:certifeasy/modules/generator/blocs/generator_state.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'CertiFeasy', packageName: 'io.github.c1c3ru.certifeasy',
+      version: '1.2.3', buildNumber: '42', buildSignature: '',
+    );
   });
 
   Widget createWidgetUnderTest(GeneratorBloc bloc) {
@@ -30,6 +35,14 @@ void main() {
     addTearDown(() => tester.view.resetPhysicalSize());
     final bloc = GeneratorBloc();
     await tester.pumpWidget(createWidgetUnderTest(bloc));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('c1c3ru · v1.2.3 (+42)'), findsOneWidget);
+    await tester.tap(find.textContaining('Privacidade e termos'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Vercel'), findsOneWidget);
+    expect(find.textContaining('Termos de uso'), findsOneWidget);
+    await tester.tap(find.text('Fechar'));
     await tester.pumpAndSettle();
 
     // Verify tabs
