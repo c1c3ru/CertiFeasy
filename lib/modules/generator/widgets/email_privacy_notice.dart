@@ -90,7 +90,7 @@ class _EmailPrivacyNoticeState extends State<EmailPrivacyNotice> {
                 'da aplicação. Os campos ficam em memória durante a sessão '
                 'e não são salvos nas preferências do navegador. '
                 'Para realizar o envio, o endereço do destinatário, '
-                'a mensagem e o PDF são transmitidos ao servidor e ao '
+                'o endereço de resposta, o assunto, a mensagem e o PDF são transmitidos à API na Vercel e ao '
                 'Gmail, que processa e pode conservar mensagens e registros '
                 'do serviço. O login com Google só ocorre quando você '
                 'escolher entrar. O tratamento é limitado à finalidade '
