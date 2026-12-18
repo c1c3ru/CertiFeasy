@@ -1,0 +1,5 @@
+{
+  "title": "CertiFeasy — Certificados",
+  "shortDescription": "Gere certificados em lote: PDF, PNG e envio por e-mail.",
+  "fullDescription": "Gere certificados em lote sem redigitação.\n\nO CertiFeasy foi feito para eventos, cursos e workshops: você envia a\narte do certificado, importa a lista de participantes em CSV ou Excel\ne gera todos os certificados de uma vez.\n\nImportação em lote: CSV, TSV e Excel (.xlsx e .xls), com colunas como\nnome, evento, data, horas e e-mail; planilhas de apresentação de\ntrabalhos também são aceitas.\n\nFrente e verso: cada lado com sua arte, texto, fonte, tamanho, cor e\nposição. Prévia em tempo real de cada participante antes de gerar.\n\nExportação em PDF (um arquivo por participante, frente e verso no mesmo\narquivo quando for o caso) ou em ZIP com PNGs na resolução original da\narte.\n\nEnvio por e-mail: cada participante recebe o próprio certificado em PDF,\ncom assunto e corpo personalizáveis. As configurações de e-mail são\nusadas somente durante a sessão e não são salvas."
+}
